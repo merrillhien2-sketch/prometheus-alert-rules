@@ -1,0 +1,74 @@
+groups:
+  - name: redis
+    rules:
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis 宕机 (instance {{ $labels.instance }})"
+          description: "Redis 实例已经宕机超过 1 分钟\n  处理建议: 立即检查 redis-server 进程与日志"
+
+      - alert: RedisMemoryHigh
+        expr: redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 内存使用率过高 (instance {{ $labels.instance }})"
+          description: "内存使用超过 maxmemory 的 90%\n  VALUE = {{ $value }}%\n  处理建议: 确认淘汰策略，必要时扩容"
+
+      - alert: RedisEvictedKeys
+        expr: increase(redis_evicted_keys_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 发生键驱逐 (instance {{ $labels.instance }})"
+          description: "内存不足触发键驱逐，可能有数据丢失风险\n  VALUE = {{ $value }}\n  处理建议: 检查内存使用并评估扩容"
+
+      - alert: RedisRejectedConnections
+        expr: increase(redis_rejected_connections_total[1m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis 拒绝连接 (instance {{ $labels.instance }})"
+          description: "连接数达到 maxclients，新连接被拒绝\n  VALUE = {{ $value }}\n  处理建议: 检查连接池泄漏，调整 maxclients"
+
+      - alert: RedisBlockedClients
+        expr: redis_blocked_clients > 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 存在阻塞客户端 (instance {{ $labels.instance }})"
+          description: "有客户端因 BLPOP 等阻塞命令等待\n  VALUE = {{ $value }}\n  处理建议: 检查业务消费逻辑是否正常"
+
+      - alert: RedisKeyspaceHitRatio
+        expr: rate(redis_keyspace_hits_total[5m]) / (rate(redis_keyspace_hits_total[5m]) + rate(redis_keyspace_misses_total[5m])) < 0.8
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Redis 缓存命中率下降 (instance {{ $labels.instance }})"
+          description: "缓存命中率低于 80% 持续 10 分钟\n  VALUE = {{ $value }}\n  处理建议: 检查缓存穿透与过期策略"
+
+      - alert: RedisRdbSaveFails
+        expr: increase(redis_rdb_last_save_time_seconds[30m]) == 0 and redis_rdb_changes_since_last_save > 100000
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis RDB 持久化异常 (instance {{ $labels.instance }})"
+          description: "30 分钟内无成功快照但存在大量变更，持久化可能失败\n  处理建议: 检查磁盘空间与 save 配置"
+
+      - alert: RedisReplicationBroken
+        expr: redis_master_repl_offset - redis_slave_repl_offset > 1024000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 主从复制延迟过大 (instance {{ $labels.instance }})"
+          description: "主从复制偏移量差超过 1MB 持续 5 分钟\n  VALUE = {{ $value }}\n  处理建议: 检查从库网络与负载"

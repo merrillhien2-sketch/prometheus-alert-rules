@@ -1,0 +1,65 @@
+groups:
+  - name: nginx
+    rules:
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx 宕机 (instance {{ $labels.instance }})"
+          description: "Nginx 已经宕机超过 1 分钟\n  处理建议: 检查 nginx 进程与配置语法"
+
+      - alert: NginxHigh5xxRate
+        expr: sum(rate(nginx_http_requests_total{status=~"5.."}[5m])) / sum(rate(nginx_http_requests_total[5m])) * 100 > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx 5xx 错误率过高 (instance {{ $labels.instance }})"
+          description: "5xx 错误率超过 5% 持续 5 分钟\n  VALUE = {{ $value }}%\n  处理建议: 检查后端服务健康状态"
+
+      - alert: NginxHighLatency
+        expr: histogram_quantile(0.95, sum(rate(nginx_http_request_duration_seconds_bucket[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Nginx P95 延迟过高 (instance {{ $labels.instance }})"
+          description: "请求 P95 延迟超过 2 秒持续 5 分钟\n  VALUE = {{ $value }}s\n  处理建议: 定位慢接口，检查后端与网络"
+
+      - alert: NginxActiveConnectionsHigh
+        expr: nginx_connections_active > 5000
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Nginx 活跃连接数过高 (instance {{ $labels.instance }})"
+          description: "活跃连接数超过 5000\n  VALUE = {{ $value }}\n  处理建议: 检查 worker_connections 配置与后端响应速度"
+
+      - alert: NginxQueueOverflow
+        expr: rate(nginx_connections_accepted[1m]) - rate(nginx_connections_handled[1m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx 连接被丢弃 (instance {{ $labels.instance }})"
+          description: "有连接被 accept 但未被 handle，可能超过 worker_connections\n  处理建议: 调大 worker_connections 或增加 worker 进程"
+
+      - alert: NginxRequestsDrop
+        expr: rate(nginx_http_requests_total[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Nginx 流量归零 (instance {{ $labels.instance }})"
+          description: "10 分钟内无任何请求，流量可能被切走或故障\n  处理建议: 确认负载均衡健康检查与上游流量"
+
+      - alert: NginxBackendFailed
+        expr: increase(nginx_server_errors{status="5xx"}[5m]) > 50
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx 上游后端错误增多 (instance {{ $labels.instance }})"
+          description: "5 分钟内后端 5xx 错误超过 50 次\n  VALUE = {{ $value }}\n  处理建议: 检查 upstream 各节点健康状态"

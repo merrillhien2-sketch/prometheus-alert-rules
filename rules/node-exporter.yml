@@ -1,0 +1,110 @@
+groups:
+  - name: node-exporter
+    rules:
+      - alert: NodeDown
+        expr: up{job="node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "主机宕机 (instance {{ $labels.instance }})"
+          description: "节点已经宕机超过 2 分钟\n  VALUE = {{ $value }}\n  处理建议: 检查主机电源/网络/系统日志"
+
+      - alert: NodeCpuHigh
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU 使用率过高 (instance {{ $labels.instance }})"
+          description: "CPU 使用率超过 90% 持续 5 分钟\n  VALUE = {{ $value }}%\n  处理建议: top 定位高 CPU 进程，确认是否为业务高峰"
+
+      - alert: NodeCpuLoadHigh
+        expr: node_load1 > count without (cpu, mode) (node_cpu_seconds_total{mode="idle"}) * 1.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "系统负载过高 (instance {{ $labels.instance }})"
+          description: "load1 超过 CPU 核数的 1.5 倍持续 5 分钟\n  VALUE = {{ $value }}\n  处理建议: 检查负载来源，必要时扩容"
+
+      - alert: NodeMemoryHigh
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "内存使用率过高 (instance {{ $labels.instance }})"
+          description: "内存使用率超过 90% 持续 5 分钟\n  VALUE = {{ $value }}%\n  处理建议: 检查内存泄漏，确认是否有 OOM 记录"
+
+      - alert: NodeMemorySwapUsing
+        expr: (1 - (node_memory_SwapFree_bytes / node_memory_SwapTotal_bytes)) * 100 > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Swap 使用率过高 (instance {{ $labels.instance }})"
+          description: "Swap 使用率超过 50%，系统内存压力大\n  VALUE = {{ $value }}%\n  处理建议: 排查内存占用大户，评估是否需要扩容"
+
+      - alert: NodeDiskRootFull
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "根分区使用率过高 (instance {{ $labels.instance }})"
+          description: "根分区使用率超过 85% 持续 10 分钟\n  VALUE = {{ $value }}%\n  处理建议: 清理日志与大文件，检查磁盘增长原因"
+
+      - alert: NodeDiskWillFillIn24Hours
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 24*3600) < 0
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "磁盘预计 24 小时内写满 (instance {{ $labels.instance }})"
+          description: "按当前写入速度，{{ $labels.mountpoint }} 挂载点将在 24 小时内写满\n  处理建议: 立即清理或扩容磁盘"
+
+      - alert: NodeDiskIOUtilHigh
+        expr: rate(node_disk_io_time_seconds_total[5m]) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "磁盘 IO 使用率过高 (instance {{ $labels.instance }})"
+          description: "磁盘 {{ $labels.device }} IO util 超过 90% 持续 10 分钟\n  VALUE = {{ $value }}\n  处理建议: iostat 定位高 IO 进程，评估是否需要 SSD"
+
+      - alert: NodeNetworkReceiveErrs
+        expr: rate(node_network_receive_errs_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "网卡接收错误包 (instance {{ $labels.instance }})"
+          description: "网卡 {{ $labels.device }} 存在接收错误\n  VALUE = {{ $value }}\n  处理建议: 检查网络链路质量与网卡状态"
+
+      - alert: NodeNetworkTransmitErrs
+        expr: rate(node_network_transmit_errs_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "网卡发送错误包 (instance {{ $labels.instance }})"
+          description: "网卡 {{ $labels.device }} 存在发送错误\n  VALUE = {{ $value }}\n  处理建议: 检查网络链路质量与网卡状态"
+
+      - alert: NodeFilesystemDeviceErrors
+        expr: node_filesystem_device_error{fstype!~"tmpfs|overlay"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "文件系统设备错误 (instance {{ $labels.instance }})"
+          description: "挂载点 {{ $labels.mountpoint }} 设备采集错误，可能是磁盘故障\n  处理建议: 立即检查磁盘健康状态 (smartctl)"
+
+      - alert: NodeTimeDrift
+        expr: abs(node_timex_offset_seconds) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "系统时间偏差过大 (instance {{ $labels.instance }})"
+          description: "系统时间与 NTP 偏差超过 0.5 秒，可能影响证书校验与日志分析\n  VALUE = {{ $value }}s\n  处理建议: 检查 chrony/ntpd 服务状态"

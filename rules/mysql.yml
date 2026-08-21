@@ -1,0 +1,83 @@
+groups:
+  - name: mysql
+    rules:
+      - alert: MysqlDown
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MySQL 宕机 (instance {{ $labels.instance }})"
+          description: "MySQL 实例已经宕机超过 1 分钟\n  处理建议: 立即检查 mysqld 进程与错误日志"
+
+      - alert: MysqlTooManyConnections
+        expr: mysql_global_status_threads_connected > mysql_global_variables_max_connections * 0.9
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 连接数过高 (instance {{ $labels.instance }})"
+          description: "当前连接数超过 max_connections 的 90%\n  VALUE = {{ $value }}\n  处理建议: 检查连接池配置与慢查询阻塞"
+
+      - alert: MysqlSlowQueries
+        expr: increase(mysql_global_status_slow_queries[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 慢查询增多 (instance {{ $labels.instance }})"
+          description: "5 分钟内慢查询超过 10 条\n  VALUE = {{ $value }}\n  处理建议: 分析 slow log，优化索引与 SQL"
+
+      - alert: MysqlHighThreadsRunning
+        expr: mysql_global_status_threads_running > 50
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 活跃线程数过高 (instance {{ $labels.instance }})"
+          description: "Threads_running 超过 50，数据库负载压力大\n  VALUE = {{ $value }}\n  处理建议: 检查锁等待与大事务"
+
+      - alert: MysqlReplicationBroken
+        expr: mysql_slave_status_slave_io_running == 0 or mysql_slave_status_slave_sql_running == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MySQL 主从复制中断 (instance {{ $labels.instance }})"
+          description: "从库 IO 或 SQL 线程停止\n  处理建议: 检查复制状态与错误日志，确认网络与主库 binlog"
+
+      - alert: MysqlReplicationLag
+        expr: mysql_slave_lag_seconds > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 主从延迟过大 (instance {{ $labels.instance }})"
+          description: "主从复制延迟超过 30 秒\n  VALUE = {{ $value }}s\n  处理建议: 检查从库负载与大事务，评估并行复制"
+
+      - alert: MysqlConnectionErrors
+        expr: increase(mysql_global_status_connection_errors_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 连接错误增多 (instance {{ $labels.instance }})"
+          description: "5 分钟内连接错误超过 10 次\n  VALUE = {{ $value }}\n  处理建议: 检查 max_connections 与网络质量"
+
+      - alert: MysqlInnodbLogWaits
+        expr: increase(mysql_global_status_innodb_log_waits[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "InnoDB 日志等待 (instance {{ $labels.instance }})"
+          description: "存在 redo log 写入等待，innodb_log_file_size 偏小\n  VALUE = {{ $value }}\n  处理建议: 调整 innodb_log_file_size"
+
+      - alert: MysqlAbortedConnections
+        expr: increase(mysql_global_status_aborted_connects[5m]) > 20
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "MySQL 异常中断连接增多 (instance {{ $labels.instance }})"
+          description: "5 分钟内异常断开连接超过 20 次\n  VALUE = {{ $value }}\n  处理建议: 检查客户端超时配置与网络稳定性"

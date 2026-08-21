@@ -1,0 +1,65 @@
+groups:
+  - name: blackbox
+    rules:
+      - alert: ProbeFailed
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "站点探测失败 ({{ $labels.instance }})"
+          description: "HTTP 探测失败超过 2 分钟\n  处理建议: 检查站点可用性与出口网络"
+
+      - alert: ProbeSlowResponse
+        expr: probe_duration_seconds > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "站点响应过慢 ({{ $labels.instance }})"
+          description: "探测响应时间超过 3 秒持续 5 分钟\n  VALUE = {{ $value }}s\n  处理建议: 结合 Nginx/应用监控定位慢的原因"
+
+      - alert: SslCertExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 86400 * 14
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "SSL 证书即将过期 ({{ $labels.instance }})"
+          description: "证书将在 14 天内过期\n  剩余天数 = {{ $value }}\n  处理建议: 安排证书续期"
+
+      - alert: SslCertExpired
+        expr: probe_ssl_earliest_cert_expiry - time() < 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SSL 证书已过期 ({{ $labels.instance }})"
+          description: "证书已经过期，用户将无法访问\n  处理建议: 立即更新证书"
+
+      - alert: HttpStatus5xx
+        expr: probe_http_status_code >= 500 and probe_http_status_code <= 599
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "站点返回 5xx ({{ $labels.instance }})"
+          description: "探测返回 {{ $value }} 状态码持续 3 分钟\n  处理建议: 检查后端服务健康状态"
+
+      - alert: DnsLookupSlow
+        expr: probe_dns_lookup_time_seconds > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DNS 解析过慢 ({{ $labels.instance }})"
+          description: "DNS 解析时间超过 1 秒持续 5 分钟\n  VALUE = {{ $value }}s\n  处理建议: 检查本地 DNS 与权威 DNS 状态"
+
+      - alert: HttpRedirectError
+        expr: probe_http_redirects > 3
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "站点重定向次数过多 ({{ $labels.instance }})"
+          description: "HTTP 重定向次数超过 3 次，可能存在重定向环路\n  VALUE = {{ $value }}\n  处理建议: 检查跳转配置"
