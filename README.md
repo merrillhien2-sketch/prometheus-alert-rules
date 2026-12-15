@@ -1,92 +1,57 @@
-# Prometheus Alert Rules
+# prometheus-alert-rules
 
-生产环境验证过的 Prometheus 告警规则库，覆盖 Linux 主机、Kubernetes、MySQL、Redis、Nginx、站点探测等 7 大类共 **60+ 条告警规则**，每条规则附带中文告警描述与处理建议。
+> Prometheus 告警规则库：63 条规则覆盖 Linux 主机、K8s、MySQL、Redis、Nginx 与站点探测，每条附中文处理建议。
 
-## 规则总览
+| 项 | 值 |
+| --- | --- |
+| 角色 | 库与工具 |
+| 可见性 | 公开 |
+| 主要语言 | Python |
+| 规模 | 14 个文件，37 KB |
+| 最近提交 | 2026-08-21（共 1 次） |
+| 测试 | 无自动化测试 |
+| CI | 已配置（.github/workflows/ci.yml） |
+| 许可证 | MIT |
 
-| 分类 | 文件 | 规则数 | 覆盖内容 |
-|------|------|--------|----------|
-| 主机监控 | `rules/node-exporter.yml` | 12 | CPU/内存/磁盘/IO/网络/宕机 |
-| Kubernetes | `rules/kubernetes.yml` | 12 | Pod/Deployment/Node/PVC/HPA |
-| MySQL | `rules/mysql.yml` | 9 | 宕机/连接数/慢查询/主从延迟 |
-| Redis | `rules/redis.yml` | 8 | 宕机/内存/驱逐/拒绝连接 |
-| Nginx | `rules/nginx.yml` | 7 | 5xx 错误率/延迟/QPS 异常 |
-| 站点探测 | `rules/blackbox.yml` | 7 | HTTP 探测/证书过期/延迟 |
-| 通用 | `rules/general.yml` | 8 | Target 掉线/作业抓取失败 |
+## 这是什么
 
-## 快速使用
+Prometheus 告警规则库：63 条规则覆盖 Linux 主机、K8s、MySQL、Redis、Nginx 与站点探测，每条附中文处理建议。
 
-### 方式一：直接挂载规则目录
+仓库自述：Prometheus alert rules library: 63+ production-ready alerting rules covering Linux, K8s, MySQL, Redis, Nginx and blackbox probes, with CI validation
 
-在 `prometheus.yml` 中引用：
+当前状态：库与工具。按对应角色规则维护。
 
-```yaml
-rule_files:
-  - /etc/prometheus/rules/*.yml
-```
-
-将本仓库 `rules/` 目录内容复制到 `/etc/prometheus/rules/`，重启 Prometheus 即可生效。
-
-### 方式二：使用示例配置
-
-参考 `examples/prometheus.yml`，包含 node_exporter、blackbox_exporter、mysql_exporter、redis_exporter 的完整抓取配置。
-
-## 本地校验
-
-使用内置校验脚本检查规则文件语法与结构（无需安装 Prometheus）：
-
-```bash
-python scripts/validate_rules.py
-```
-
-校验内容包括：
-
-- YAML 语法合法性
-- `groups` / `alerts` 结构完整性
-- 告警名称唯一性
-- `expr` 表达式非空、括号匹配
-- `labels.severity` 取值合法（critical / warning / info）
-- `annotations.summary` 与 `annotations.description` 必填
-
-## 使用 promtool 校验（可选）
-
-如果本地已安装 Prometheus：
+## 快速开始
 
 ```bash
 promtool check rules rules/*.yml
+# 将 rules/*.yml 加入 Prometheus 的 rule_files 配置后 reload
 ```
 
-## 告警分级说明
-
-| 级别 | 含义 | 通知渠道建议 |
-|------|------|--------------|
-| `critical` | 服务不可用、数据丢失风险 | 电话 + 短信 + IM |
-| `warning` | 指标异常，需要关注 | IM 群 |
-| `info` | 提示性信息 | 邮件/IM 记录 |
-
-## 告警接收模板建议
-
-```yaml
-- name: ops-webhook
-  webhook_configs:
-    - url: http://alertmanager-webhook:8080/dingtalk/send
-      send_resolved: true
-```
-
-## CI 集成
-
-本仓库自带 GitHub Actions 工作流（`.github/workflows/ci.yml`），每次提交自动执行规则校验，保证规则文件始终可用。
-
-## 目录结构
+## 结构
 
 ```
 prometheus-alert-rules/
-├── rules/                    # 告警规则（按组件分类）
-├── examples/                 # Prometheus 示例配置
-├── scripts/                  # 本地校验脚本
-└── .github/workflows/        # CI 自动校验
+├── LICENSE
+├── Makefile
+├── README.md
+├── examples   # 示例
+├── rules   # 告警规则
+├── scripts   # 脚本
 ```
 
-## License
+## 测试与已知限制
 
-MIT
+- 测试：无自动化测试
+- CI：已配置（.github/workflows/ci.yml）
+- 已知限制：
+  - 规则依赖对应的 exporter（node_exporter、mysqld_exporter 等），未部署则规则不会触发。
+  - 仓库没有测试，改动后无法自动验证。
+  - 仅 1 次提交，没有开发历史，问题定位缺少上下文。
+
+## 许可与出处
+
+许可证：MIT。
+
+本仓库为本人原创实现，采用上面的许可证。
+
