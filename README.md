@@ -1,57 +1,44 @@
 # prometheus-alert-rules
 
-> Prometheus 告警规则库：63 条规则覆盖 Linux 主机、K8s、MySQL、Redis、Nginx 与站点探测，每条附中文处理建议。
+一套现成的 Prometheus 告警规则，63 条，按被监控对象分文件：Linux 主机、Kubernetes、MySQL、Redis、Nginx、站点探测（blackbox）和通用规则。每条规则除了 `expr` 和阈值，都在 `annotations` 里写了**中文处理建议**——告警响了之后第一步该查什么，直接写在规则里，不用再去翻 wiki。
 
-| 项 | 值 |
+分级用 `severity` 标签区分 `critical` 和 `warning`，并配了 `for` 持续时间避免抖动误报。比如"SSL 证书 14 天内过期"是 warning、"证书已过期"是 critical；"探测失败持续 2 分钟"才告警，不是一次超时就响。
+
+## 七个规则文件
+
+| 文件 | 覆盖 |
 | --- | --- |
-| 角色 | 库与工具 |
-| 可见性 | 公开 |
-| 主要语言 | Python |
-| 规模 | 14 个文件，37 KB |
-| 最近提交 | 2026-08-21（共 1 次） |
-| 测试 | 无自动化测试 |
-| CI | 已配置（.github/workflows/ci.yml） |
-| 许可证 | MIT |
+| `node-exporter.yml` | 主机 CPU、内存、磁盘、负载 |
+| `kubernetes.yml` | K8s 组件与工作负载 |
+| `mysql.yml` | MySQL 连接数、慢查询、复制延迟 |
+| `redis.yml` | Redis 内存、连接、命中率 |
+| `nginx.yml` | Nginx 请求量与错误率 |
+| `blackbox.yml` | 站点存活、响应时间、SSL 证书 |
+| `general.yml` | 通用规则 |
 
-## 这是什么
+每条规则的 `description` 都带 `VALUE = {{ $value }}`，告警时能看到触发时的实际数值。
 
-Prometheus 告警规则库：63 条规则覆盖 Linux 主机、K8s、MySQL、Redis、Nginx 与站点探测，每条附中文处理建议。
-
-仓库自述：Prometheus alert rules library: 63+ production-ready alerting rules covering Linux, K8s, MySQL, Redis, Nginx and blackbox probes, with CI validation
-
-当前状态：库与工具。按对应角色规则维护。
-
-## 快速开始
+## 用起来
 
 ```bash
+# 先校验语法
 promtool check rules rules/*.yml
-# 将 rules/*.yml 加入 Prometheus 的 rule_files 配置后 reload
+
+# 或跑仓库自带的校验脚本
+make validate
+
+# 加入 Prometheus 配置
+# prometheus.yml 的 rule_files 里加上 rules/*.yml 路径，然后 reload
 ```
 
-## 结构
+CI 会在每次提交时跑 `promtool check rules`，规则写错了过不了流水线。
 
-```
-prometheus-alert-rules/
-├── LICENSE
-├── Makefile
-├── README.md
-├── examples   # 示例
-├── rules   # 告警规则
-├── scripts   # 脚本
-```
+## 边界
 
-## 测试与已知限制
+- 规则依赖对应的 exporter 已经部署并在采集（node_exporter、mysqld_exporter、redis_exporter 等），没部署的指标不会触发告警。
+- 阈值是通用经验值，不是为某个具体业务调过的——上线前应按自己的流量基线调整，否则容易告警风暴或漏报。
+- `annotations` 里的处理建议是排查起点，不是完整预案；复杂故障仍需结合具体环境判断。
 
-- 测试：无自动化测试
-- CI：已配置（.github/workflows/ci.yml）
-- 已知限制：
-  - 规则依赖对应的 exporter（node_exporter、mysqld_exporter 等），未部署则规则不会触发。
-  - 仓库没有测试，改动后无法自动验证。
-  - 仅 1 次提交，没有开发历史，问题定位缺少上下文。
+## 许可
 
-## 许可与出处
-
-许可证：MIT。
-
-本仓库为本人原创实现，采用上面的许可证。
-
+MIT。
