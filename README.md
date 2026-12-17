@@ -4,6 +4,14 @@
 
 分级用 `severity` 标签区分 `critical` 和 `warning`，并配了 `for` 持续时间避免抖动误报。比如"SSL 证书 14 天内过期"是 warning、"证书已过期"是 critical；"探测失败持续 2 分钟"才告警，不是一次超时就响。
 
+<!-- terminal-evidence:start -->
+## 运行截图
+
+下图是在仓库目录实际执行验证命令后的终端记录，输出为本次运行结果。
+
+![终端运行证据](docs/screenshots/terminal-evidence.png)
+<!-- terminal-evidence:end -->
+
 ## 七个规则文件
 
 | 文件 | 覆盖 |
