@@ -1,0 +1,50 @@
+---
+# Alertmanager 分级、分组、抑制模板。
+# 替换 receiver 中的 webhook 地址后使用；不要在配置文件里写入密钥或令牌。
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: 'smtp.example.com:587'
+  smtp_from: 'alerts@example.com'
+
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'ops-webhook'
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: 'ops-webhook'
+      group_wait: 10s
+      repeat_interval: 1h
+    - matchers:
+        - severity="warning"
+      receiver: 'ops-ticket'
+      repeat_interval: 12h
+    - matchers:
+        - alertname=~"SslCert.*"
+      receiver: 'ops-ticket'
+      repeat_interval: 24h
+
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ['instance', 'job']
+  - source_matchers:
+      - alertname="NodeDown"
+    target_matchers:
+      - alertname=~"NodeCpuHigh|NodeMemoryHigh|NodeDiskRootFull|NodeDiskIOUtilHigh"
+    equal: ['instance']
+
+receivers:
+  - name: 'ops-webhook'
+    webhook_configs:
+      - url: 'http://alert-bridge.internal/webhook/critical'
+        send_resolved: true
+  - name: 'ops-ticket'
+    webhook_configs:
+      - url: 'http://alert-bridge.internal/webhook/ticket'
+        send_resolved: true

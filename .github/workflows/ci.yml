@@ -30,3 +30,6 @@ jobs:
 
       - name: Check rules with promtool
         run: promtool check rules rules/*.yml
+
+      - name: Run rule unit tests
+        run: promtool test rules tests/*.test.yml
