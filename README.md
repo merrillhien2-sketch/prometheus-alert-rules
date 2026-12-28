@@ -39,13 +39,15 @@ make validate
 # prometheus.yml 的 rule_files 里加上 rules/*.yml 路径，然后 reload
 ```
 
-CI 会在每次提交时跑 `promtool check rules`，规则写错了过不了流水线。
+CI 每次提交跑 `promtool check rules` 与 `promtool test rules`，既校验语法，也用 8 组时序样本验证关键告警确实在预期时间点触发、恢复后撤销、短时抖动不误报。仓库另附 `alertmanager/routes.yml`（分级、分组、根因抑制）、`grafana/dashboards/ops-overview.json` 和 `docs/slo.md`（错误预算与燃烧率）。
 
 ## 边界
 
 - 规则依赖对应的 exporter 已经部署并在采集（node_exporter、mysqld_exporter、redis_exporter 等），没部署的指标不会触发告警。
 - 阈值是通用经验值，不是为某个具体业务调过的——上线前应按自己的流量基线调整，否则容易告警风暴或漏报。
 - `annotations` 里的处理建议是排查起点，不是完整预案；复杂故障仍需结合具体环境判断。
+- Alertmanager 与 Grafana 文件是模板，webhook 地址、SMTP 和面板数据源需按实际环境替换，仓库不含任何真实凭据。
+- Alertmanager 与 Grafana 文件是模板，webhook 地址、SMTP 和面板数据源需按实际环境替换，仓库不含任何真实凭据。
 
 ## 许可
 

@@ -1,0 +1,138 @@
+rule_files:
+  - ../rules/node-exporter.yml
+  - ../rules/mysql.yml
+  - ../rules/redis.yml
+  - ../rules/nginx.yml
+  - ../rules/blackbox.yml
+  - ../rules/general.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    name: NodeDown 触发与恢复
+    input_series:
+      - series: 'up{job="node-exporter",instance="10.0.0.1:9100"}'
+        values: '0 0 0 0 1 1'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: NodeDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: node-exporter
+              instance: 10.0.0.1:9100
+            exp_annotations:
+              summary: "主机宕机 (instance 10.0.0.1:9100)"
+              description: "节点已经宕机超过 2 分钟\n  VALUE = 0\n  处理建议: 检查主机电源/网络/系统日志"
+      - eval_time: 5m
+        alertname: NodeDown
+        exp_alerts: []
+
+  - interval: 1m
+    name: NodeCpuHigh 持续 5 分钟后触发
+    input_series:
+      - series: 'node_cpu_seconds_total{cpu="0",instance="10.0.0.1:9100",mode="idle"}'
+        values: '0 3 6 9 12 15 18'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: NodeCpuHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: 10.0.0.1:9100
+            exp_annotations:
+              summary: "CPU 使用率过高 (instance 10.0.0.1:9100)"
+              description: "CPU 使用率超过 90% 持续 5 分钟\n  VALUE = 95%\n  处理建议: top 定位高 CPU 进程，确认是否为业务高峰"
+
+  - interval: 1m
+    name: MysqlDown 触发
+    input_series:
+      - series: 'mysql_up{instance="10.0.0.2:9104"}'
+        values: '0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MysqlDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: 10.0.0.2:9104
+            exp_annotations:
+              summary: "MySQL 宕机 (instance 10.0.0.2:9104)"
+              description: "MySQL 实例已经宕机超过 1 分钟\n  处理建议: 立即检查 mysqld 进程与错误日志"
+
+  - interval: 1m
+    name: RedisMemoryHigh 触发
+    input_series:
+      - series: 'redis_memory_used_bytes{instance="10.0.0.2:9121"}'
+        values: '95 95 95 95 95'
+      - series: 'redis_memory_max_bytes{instance="10.0.0.2:9121"}'
+        values: '100 100 100 100 100'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: RedisMemoryHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: 10.0.0.2:9121
+            exp_annotations:
+              summary: "Redis 内存使用率过高 (instance 10.0.0.2:9121)"
+              description: "内存使用超过 maxmemory 的 90%\n  VALUE = 95%\n  处理建议: 确认淘汰策略，必要时扩容"
+
+  - interval: 1m
+    name: NginxDown 触发
+    input_series:
+      - series: 'nginx_up{instance="10.0.0.3:9113"}'
+        values: '0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NginxDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: 10.0.0.3:9113
+            exp_annotations:
+              summary: "Nginx 宕机 (instance 10.0.0.3:9113)"
+              description: "Nginx 已经宕机超过 1 分钟\n  处理建议: 检查 nginx 进程与配置语法"
+
+  - interval: 1m
+    name: ProbeFailed 触发
+    input_series:
+      - series: 'probe_success{instance="https://example.com"}'
+        values: '0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ProbeFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: https://example.com
+            exp_annotations:
+              summary: "站点探测失败 (https://example.com)"
+              description: "HTTP 探测失败超过 2 分钟\n  处理建议: 检查站点可用性与出口网络"
+
+  - interval: 1m
+    name: TargetDown 触发
+    input_series:
+      - series: 'up{job="blackbox",instance="https://example.com"}'
+        values: '0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: blackbox
+              instance: https://example.com
+            exp_annotations:
+              summary: "监控目标掉线 (job blackbox / instance https://example.com)"
+              description: "抓取目标已经掉线超过 3 分钟\n  处理建议: 检查 exporter 进程与网络连通性"
+
+  - interval: 1m
+    name: NodeDown 短时抖动不告警
+    input_series:
+      - series: 'up{job="node-exporter",instance="10.0.0.9:9100"}'
+        values: '0 0 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: NodeDown
+        exp_alerts: []
